@@ -30,10 +30,7 @@ type TCPTransportOps struct {
 
 type TCPTransport struct {
 	TCPTransportOps
-	// listenAddress string
 	listener net.Listener
-	// shakehands    HandshakeFunc
-	// decoder       Decoder
 	// good practive to keep mutex above the thing we want to protect
 	mu    sync.RWMutex
 	peers map[net.Addr]Peer
@@ -42,13 +39,10 @@ type TCPTransport struct {
 func NewTCPTransport(opts TCPTransportOps) *TCPTransport {
 	return &TCPTransport{
 		TCPTransportOps: opts,
-		// shakehands:    NOPHandshakeFunc,
-		// listenAddress: listenAddr,
 	}
 }
 
 func (t *TCPTransport) ListenAndAccept() error {
-	//var err error
 
 	ln, err := net.Listen("tcp", t.ListenAddr)
 	if err != nil {
@@ -81,24 +75,14 @@ func (t *TCPTransport) handleConn(conn net.Conn) {
 		return
 	}
 
-	// lenDecodeError:=0
 	//Read Loop
 	msg := &Message{}
-	//buf := make([]byte,2000)
 	for {
 		if err := t.Decoder.Decode(conn, msg); err != nil {
-			// 	// lenDecodeError++
-			// 	// if lenDecodeError>=5{
-			// 	// 	// DROP CONNECTION SPAM PROTECTION
-			// 	// }
+
 			fmt.Printf("TCP error: %s\n", err)
 			continue
 		}
-
-		// n,err:= conn.Read(buf)
-		// if err!=nil{
-		// 	fmt.Printf("TCP error: %s\n",err)
-		// }
 
 		msg.From = conn.RemoteAddr()
 
