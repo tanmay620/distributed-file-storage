@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"crypto/sha1"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"log"
 	"os"
 	"strings"
@@ -84,10 +84,8 @@ func (s *Store) Has(key string) bool {
 	pathKey := s.PathTransformFunc(key)
 	filePathWithRoot := fmt.Sprintf("%s/%s", s.Root, pathKey.FullPath())
 	_, err := os.Stat(filePathWithRoot)
-	if err == fs.ErrNotExist {
-		return false
-	}
-	return true
+	
+	return !(errors.Is(err,os.ErrNotExist))
 }
 
 func (s *Store) Clear() error {
