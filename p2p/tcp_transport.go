@@ -3,7 +3,6 @@ package p2p
 import (
 	"fmt"
 	"net"
-	"sync"
 )
 
 // TCPPeer represent the remote node over a TCP established connection
@@ -22,24 +21,35 @@ func NewTCPPeer(conn net.Conn, outbound bool) *TCPPeer {
 	}
 }
 
+// Close implements Peer interface.
+func (p *TCPPeer) Close() error {
+	return p.conn.Close()
+}
+
 type TCPTransportOps struct {
 	ListenAddr    string
 	HandshakeFunc HandshakeFunc
 	Decoder       Decoder
+	OnPeer        func(Peer) error
 }
 
 type TCPTransport struct {
 	TCPTransportOps
 	listener net.Listener
-	// good practive to keep mutex above the thing we want to protect
-	mu    sync.RWMutex
-	peers map[net.Addr]Peer
+	rpcc     chan RPC
 }
 
 func NewTCPTransport(opts TCPTransportOps) *TCPTransport {
 	return &TCPTransport{
 		TCPTransportOps: opts,
+		rpcc:            make(chan RPC),
 	}
+}
+
+// Consumes implements the Transport interface, which will return read-only channel
+// for reading the incoming message received from another peer in the network.
+func (t *TCPTransport) Consume() <-chan RPC {
+	return t.rpcc
 }
 
 func (t *TCPTransport) ListenAndAccept() error {
@@ -67,26 +77,37 @@ func (t *TCPTransport) startAcceptLoop() {
 type Temp struct{}
 
 func (t *TCPTransport) handleConn(conn net.Conn) {
+	var err error
+	defer func() {
+		fmt.Printf("Dropping peer connection: %s", err)
+		conn.Close()
+		return
+	}()
 	peer := NewTCPPeer(conn, true)
 
 	if err := t.HandshakeFunc(peer); err != nil {
 		conn.Close()
-		fmt.Printf("TCP handshake error %s\n", err)
 		return
 	}
 
+	if t.OnPeer != nil {
+		if err = t.OnPeer(peer); err != nil {
+			return
+		}
+	}
+
 	//Read Loop
-	msg := &Message{}
+	rpc := RPC{}
 	for {
-		if err := t.Decoder.Decode(conn, msg); err != nil {
+		if err := t.Decoder.Decode(conn, &rpc); err != nil {
 
 			fmt.Printf("TCP error: %s\n", err)
-			continue
+			return
 		}
 
-		msg.From = conn.RemoteAddr()
+		rpc.From = conn.RemoteAddr()
 
-		fmt.Printf("message: %+v\n", msg)
+		t.rpcc <- rpc
 	}
 
 }
