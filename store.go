@@ -83,9 +83,8 @@ func NewStore(opts StoreOpts) *Store {
 func (s *Store) Has(key string) bool {
 	pathKey := s.PathTransformFunc(key)
 	filePathWithRoot := fmt.Sprintf("%s/%s", s.Root, pathKey.FullPath())
-
 	_, err := os.Stat(filePathWithRoot)
-	if err != fs.ErrNotExist {
+	if err == fs.ErrNotExist {
 		return false
 	}
 	return true
@@ -94,7 +93,7 @@ func (s *Store) Has(key string) bool {
 func (s *Store) Delete(key string) error {
 	pathKey := s.PathTransformFunc(key)
 	defer func() {
-		log.Printf("deleted [%s] from disk", pathKey.FileName)
+		log.Printf("deleted [%s] from disk\n", pathKey.FileName)
 	}()
 	filePathWithRoot := fmt.Sprintf("%s/%s", s.Root, pathKey.FirstPathName())
 	return os.RemoveAll(filePathWithRoot)
@@ -141,6 +140,6 @@ func (s *Store) writeStream(key string, r io.Reader) error {
 	if err != nil {
 		return err
 	}
-	log.Printf("written (%d) bytes to disk to %s", n, fullPathWithRoot)
+	log.Printf("written (%d) bytes to disk to %s\n", n, fullPathWithRoot)
 	return nil
 }

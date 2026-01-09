@@ -7,6 +7,19 @@ import (
 	"testing"
 )
 
+func newStore() *Store {
+	opts := StoreOpts{
+		PathTransformFunc: CASPathTransformFunc,
+	}
+	return NewStore(opts)
+}
+
+func teardown(t *testing.T, s *Store) {
+	if err := s.Clear(); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestPathTransformFunc(t *testing.T) {
 	key := "secondtest"
 	pathKey := CASPathTransformFunc(key)
@@ -37,10 +50,8 @@ func TestStoreDeleteKey(t *testing.T) {
 }
 
 func TestStore(t *testing.T) {
-	opts := StoreOpts{
-		PathTransformFunc: CASPathTransformFunc,
-	}
-	s := NewStore(opts)
+	s := newStore()
+	defer teardown(t, s)
 	key := "dummyKey"
 	data := []byte("some random bytes")
 	if err := s.writeStream(key, bytes.NewReader(data)); err != nil {
@@ -48,7 +59,7 @@ func TestStore(t *testing.T) {
 	}
 
 	if ok := s.Has(key); !ok {
-		t.Errorf("expected to have error key %s", key)
+		t.Errorf("expected to have key: %s", key)
 	}
 
 	r, err := s.Read(key)
