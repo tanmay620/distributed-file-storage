@@ -2,37 +2,37 @@ package main
 
 import (
 	"distributed-file-storage/p2p"
-	"fmt"
 	"log"
 )
 
-func OnPeer(p p2p.Peer) error {
-	fmt.Printf("doing some login with peer outside of the tcp_transport")
-	return nil
+func makeServer(listenAddr string, nodes ...string) *FileServer {
+	tcpTransportOps := p2p.TCPTransportOps{
+		ListenAddr:    listenAddr,
+		HandshakeFunc: p2p.NOPHandshakeFunc,
+		Decoder:       p2p.DefaultDecoder{},
+		// TODO: OnPeer function
+	}
+	tcpTransport := p2p.NewTCPTransport(tcpTransportOps)
+
+	fileServerOpts := FileSeverOpts{
+		StorageRoot:       listenAddr + "_network",
+		PathTransformFunc: CASPathTransformFunc,
+		Transport:         tcpTransport,
+		BootStrapNodes:    nodes,
+	}
+	s := NewFileServer(fileServerOpts)
+	tcpTransport.OnPeer = s.OnPeer
+	return s
 }
 
 func main() {
-	tcpOpts := p2p.TCPTransportOps{
-		ListenAddr:    ":3000",
-		HandshakeFunc: p2p.NOPHandshakeFunc,
-		Decoder:       p2p.DefaultDecoder{},
-		OnPeer:        OnPeer,
-	}
-	tr := p2p.NewTCPTransport(tcpOpts)
+	s1 := makeServer(":3000", "")
+	s2 := makeServer(":4000", ":3000")
 
 	go func() {
-		for {
-			msg := <-tr.Consume()
-			fmt.Printf("%+v\n", msg)
-		}
+		log.Fatal(s1.Start())
 	}()
 
-	if err := tr.ListenAndAccept(); err != nil {
-		log.Fatal(err)
-	}
-
-	fmt.Printf("process started\n")
-
-	select {}
+	s2.Start()
 
 }
