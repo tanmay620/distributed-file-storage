@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"distributed-file-storage/p2p"
+	"encoding/gob"
 	"fmt"
 	"io"
 	"log"
@@ -41,6 +43,29 @@ func NewFileServer(opts FileSeverOpts) *FileServer {
 
 func (s *FileServer) Stop() {
 	close(s.quitch)
+}
+
+type Payload struct{
+	Key string
+	Data []byte 
+}
+
+func (s *FileServer) broadcast(p Payload) error{
+	buf:=new(bytes.Buffer)
+	for _,peer:= range s.peers{
+		if err:= gob.NewEncoder(buf).Encode(p); err!= nil{
+			return err
+		}
+		peer.Send(buf.Bytes())
+	}
+	return nil
+}
+
+func(s *FileServer) StoreData(key string,r io.Reader) error{
+	// 1. store this file to disk
+	// 2. broadcast this file to all the known peer in the network
+	
+	return nil
 }
 
 func (s *FileServer) OnPeer(p p2p.Peer) error {
