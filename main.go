@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"distributed-file-storage/p2p"
 	"log"
+	"time"
 )
 
 func makeServer(listenAddr string, nodes ...string) *FileServer {
@@ -34,9 +35,14 @@ func main() {
 		log.Fatal(s1.Start())
 	}()
 
-	s2.Start()
-	
-	data:= bytes.NewReader([]byte("my big data file here"))
+	time.Sleep(time.Second)
 
-	s2.StoreFile("key",data)
+	go s2.Start()
+	time.Sleep(time.Second)
+
+	data := bytes.NewReader([]byte("my big data file here"))
+
+	s2.StoreData("myprivatekey", data)
+
+	select {}
 }

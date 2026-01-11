@@ -45,27 +45,61 @@ func (s *FileServer) Stop() {
 	close(s.quitch)
 }
 
-type Payload struct{
-	Key string
-	Data []byte 
+type Message struct {
+	From    string
+	Payload any
 }
 
-func (s *FileServer) broadcast(p Payload) error{
-	buf:=new(bytes.Buffer)
-	for _,peer:= range s.peers{
-		if err:= gob.NewEncoder(buf).Encode(p); err!= nil{
-			return err
-		}
-		peer.Send(buf.Bytes())
+type DataMessage struct {
+	Key  string
+	Data []byte
+}
+
+func (s *FileServer) broadcast(msg *Message) error {
+	peers := []io.Writer{}
+	for _, peer := range s.peers {
+		peers = append(peers, peer)
 	}
-	return nil
+	mw := io.MultiWriter(peers...)
+	return gob.NewEncoder(mw).Encode(msg)
+	// does the same task as the above code
+	// for _, peer := range s.peers {
+	// 	if err := gob.NewEncoder(peer).Encode(p); err != nil {
+	// 		return err
+	// 	}
+	// }
+	// return nil
 }
 
-func(s *FileServer) StoreData(key string,r io.Reader) error{
+func (s *FileServer) StoreData(key string, r io.Reader) error {
 	// 1. store this file to disk
 	// 2. broadcast this file to all the known peer in the network
-	
-	return nil
+
+	buf := new(bytes.Buffer)
+	tee := io.TeeReader(r, buf)
+
+	if err := s.store.Write(key, tee); err != nil {
+		return err
+	}
+
+	// after we read the reader will be empty, but we need to
+	//  also send it back to other peer on the network
+	// for that we are using teeReader
+
+	// _, err := io.Copy(buf, r)
+	// if err != nil {
+	// 	return err
+	// } old version bug solved using teeReader
+
+	p := &DataMessage{
+		Key:  key,
+		Data: buf.Bytes(),
+	}
+	fmt.Println(buf.Bytes())
+	return s.broadcast(&Message{
+		From:    "todo",
+		Payload: p,
+	})
 }
 
 func (s *FileServer) OnPeer(p p2p.Peer) error {
@@ -86,11 +120,27 @@ func (s *FileServer) loop() {
 	for {
 		select {
 		case msg := <-s.Transport.Consume():
-			fmt.Println(msg)
+			var m Message
+			if err := gob.NewDecoder(bytes.NewReader(msg.Payload)).Decode(&m); err != nil {
+				log.Println(err)
+			}
+
+			if err := s.handleMessage(&m); err != nil {
+				log.Println(err)
+			}
 		case <-s.quitch:
 			return
 		}
 	}
+}
+
+func (s *FileServer) handleMessage(msg *Message) error {
+	switch v := msg.Payload.(type) {
+	case *DataMessage:
+		fmt.Printf("received data: %+v\n", v)
+
+	}
+	return nil
 }
 
 func (s *FileServer) bootStrapNetworks() error {
