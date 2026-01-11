@@ -84,8 +84,8 @@ func (s *Store) Has(key string) bool {
 	pathKey := s.PathTransformFunc(key)
 	filePathWithRoot := fmt.Sprintf("%s/%s", s.Root, pathKey.FullPath())
 	_, err := os.Stat(filePathWithRoot)
-	
-	return !(errors.Is(err,os.ErrNotExist))
+
+	return !(errors.Is(err, os.ErrNotExist))
 }
 
 func (s *Store) Clear() error {
@@ -102,8 +102,8 @@ func (s *Store) Delete(key string) error {
 	return os.RemoveAll(filePathWithRoot)
 }
 
-func(s *Store) Write(key string,r io.Reader) error{
-	return s.writeStream(key,r)
+func (s *Store) Write(key string, r io.Reader) (int64, error) {
+	return s.writeStream(key, r)
 }
 
 func (s *Store) Read(key string) (io.Reader, error) {
@@ -125,11 +125,11 @@ func (s *Store) readStream(key string) (io.ReadCloser, error) {
 	return os.Open(fullPathWithRoot)
 }
 
-func (s *Store) writeStream(key string, r io.Reader) error {
+func (s *Store) writeStream(key string, r io.Reader) (int64, error) {
 	pathKey := s.PathTransformFunc(key)
 	pathKeyWithRoot := fmt.Sprintf("%s/%s", s.Root, pathKey.PathName)
 	if err := os.MkdirAll(pathKeyWithRoot, os.ModePerm); err != nil {
-		return err
+		return 0, err
 	}
 	// buf := new(bytes.Buffer)
 	// io.Copy(buf, r)
@@ -141,12 +141,12 @@ func (s *Store) writeStream(key string, r io.Reader) error {
 
 	f, err := os.Create(fullPathWithRoot)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	n, err := io.Copy(f, r)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	log.Printf("written (%d) bytes to disk to %s\n", n, fullPathWithRoot)
-	return nil
+	return n, nil
 }

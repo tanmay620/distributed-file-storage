@@ -28,7 +28,7 @@ func TestStoreDeleteKey(t *testing.T) {
 	key := "dummy2"
 	data := []byte("dummy data 2")
 
-	if err := s.writeStream(key, bytes.NewReader(data)); err != nil {
+	if _, err := s.writeStream(key, bytes.NewReader(data)); err != nil {
 		t.Error(err)
 	}
 	if err := s.Delete(key); err != nil {
@@ -43,7 +43,7 @@ func TestStore(t *testing.T) {
 	data := []byte("some random bytes")
 	for i := 0; i < 50; i++ {
 		key = fmt.Sprintf("dummyKey_%d", i)
-		if err := s.writeStream(key, bytes.NewReader(data)); err != nil {
+		if _, err := s.writeStream(key, bytes.NewReader(data)); err != nil {
 			t.Error(err)
 		}
 

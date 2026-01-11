@@ -35,10 +35,10 @@ func main() {
 		log.Fatal(s1.Start())
 	}()
 
-	time.Sleep(time.Second)
+	time.Sleep(time.Second * 4)
 
 	go s2.Start()
-	time.Sleep(time.Second)
+	time.Sleep(time.Second * 4)
 
 	data := bytes.NewReader([]byte("my big data file here"))
 

@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"sync"
+	"time"
 )
 
 type FileSeverOpts struct {
@@ -50,9 +51,9 @@ type Message struct {
 	Payload any
 }
 
-type DataMessage struct {
+type MessageStoreFile struct {
 	Key  string
-	Data []byte
+	Size int64
 }
 
 func (s *FileServer) broadcast(msg *Message) error {
@@ -75,31 +76,67 @@ func (s *FileServer) StoreData(key string, r io.Reader) error {
 	// 1. store this file to disk
 	// 2. broadcast this file to all the known peer in the network
 
-	buf := new(bytes.Buffer)
-	tee := io.TeeReader(r, buf)
+	filebuffer := new(bytes.Buffer)
+	tee := io.TeeReader(r, filebuffer)
 
-	if err := s.store.Write(key, tee); err != nil {
+	size, err := s.store.Write(key, tee)
+	if err != nil {
 		return err
 	}
+
+	msg := Message{
+		Payload: MessageStoreFile{
+			Key:  key,
+			Size: size,
+		},
+	}
+
+	msgBuf := new(bytes.Buffer)
+	if err := gob.NewEncoder(msgBuf).Encode(msg); err != nil {
+		return err
+	}
+
+	for _, peer := range s.peers {
+		if err := peer.Send(msgBuf.Bytes()); err != nil {
+			return err
+		}
+	}
+
+	time.Sleep(time.Second * 2)
+
+	for _, peer := range s.peers {
+		n, err := io.Copy(peer, filebuffer)
+		if err != nil {
+			return err
+		}
+		fmt.Println("received and written bytes to disk:", n)
+		// if err := peer.Send(payload); err != nil {
+		// 	return err
+		// }
+	}
+
+	return nil
+
+	// buf := new(bytes.Buffer)
+	// tee := io.TeeReader(r, buf)
+
+	// if err := s.store.Write(key, tee); err != nil {
+	// 	return err
+	// }
 
 	// after we read the reader will be empty, but we need to
 	//  also send it back to other peer on the network
 	// for that we are using teeReader
 
-	// _, err := io.Copy(buf, r)
-	// if err != nil {
-	// 	return err
-	// } old version bug solved using teeReader
-
-	p := &DataMessage{
-		Key:  key,
-		Data: buf.Bytes(),
-	}
-	fmt.Println(buf.Bytes())
-	return s.broadcast(&Message{
-		From:    "todo",
-		Payload: p,
-	})
+	// p := &DataMessage{
+	// 	Key:  key,
+	// 	Data: buf.Bytes(),
+	// }
+	// fmt.Println(buf.Bytes())
+	// return s.broadcast(&Message{
+	// 	From:    "todo",
+	// 	Payload: p,
+	// })
 }
 
 func (s *FileServer) OnPeer(p p2p.Peer) error {
@@ -119,27 +156,63 @@ func (s *FileServer) loop() {
 
 	for {
 		select {
-		case msg := <-s.Transport.Consume():
+		case rpc := <-s.Transport.Consume():
 			var m Message
-			if err := gob.NewDecoder(bytes.NewReader(msg.Payload)).Decode(&m); err != nil {
+			if err := gob.NewDecoder(bytes.NewReader(rpc.Payload)).Decode(&m); err != nil {
 				log.Println(err)
+				return
 			}
 
-			if err := s.handleMessage(&m); err != nil {
+			if err := s.handleMessage(rpc.From.String(), &m); err != nil {
 				log.Println(err)
+				return
 			}
+
+			// fmt.Printf("payload %+v\n", m.Payload)
+
+			// peer, ok := s.peers[rpc.From.String()]
+			// if !ok {
+			// 	panic("peer not found in the peer map")
+			// }
+			// b := make([]byte, 1000)
+			// if _, err := peer.Read(b); err != nil {
+			// 	panic(err)
+			// }
+
+			// fmt.Printf("%s\n", string(b))
+
+			// peer.(*p2p.TCPPeer).Wg.Done()
+
+			// if err := s.handleMessage(&m); err != nil {
+			// 	log.Println(err)
+			// }
 		case <-s.quitch:
 			return
 		}
 	}
 }
 
-func (s *FileServer) handleMessage(msg *Message) error {
+func (s *FileServer) handleMessage(from string, msg *Message) error {
 	switch v := msg.Payload.(type) {
-	case *DataMessage:
-		fmt.Printf("received data: %+v\n", v)
+	case MessageStoreFile:
+		return s.handleMessageStoreFile(from, v)
 
 	}
+	return nil
+}
+
+func (s *FileServer) handleMessageStoreFile(from string, msg MessageStoreFile) error {
+	peer, ok := s.peers[from]
+	if !ok {
+		return fmt.Errorf("peer (%s) could not be found", from)
+	}
+
+	if _, err := s.store.Write(msg.Key, io.LimitReader(peer, msg.Size)); err != nil {
+		return err
+	}
+
+	peer.(*p2p.TCPPeer).Wg.Done()
+
 	return nil
 }
 
@@ -170,6 +243,10 @@ func (s *FileServer) Start() error {
 	return nil
 }
 
-func (s *FileServer) Store(key string, r io.Reader) error {
-	return s.store.Write(key, r)
+// func (s *FileServer) Store(key string, r io.Reader) (int64, error) {
+// 	return s.store.Write(key, r)
+// }
+
+func init() {
+	gob.Register(MessageStoreFile{})
 }
