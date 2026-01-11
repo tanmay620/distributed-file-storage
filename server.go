@@ -110,33 +110,9 @@ func (s *FileServer) StoreData(key string, r io.Reader) error {
 			return err
 		}
 		fmt.Println("received and written bytes to disk:", n)
-		// if err := peer.Send(payload); err != nil {
-		// 	return err
-		// }
 	}
 
 	return nil
-
-	// buf := new(bytes.Buffer)
-	// tee := io.TeeReader(r, buf)
-
-	// if err := s.store.Write(key, tee); err != nil {
-	// 	return err
-	// }
-
-	// after we read the reader will be empty, but we need to
-	//  also send it back to other peer on the network
-	// for that we are using teeReader
-
-	// p := &DataMessage{
-	// 	Key:  key,
-	// 	Data: buf.Bytes(),
-	// }
-	// fmt.Println(buf.Bytes())
-	// return s.broadcast(&Message{
-	// 	From:    "todo",
-	// 	Payload: p,
-	// })
 }
 
 func (s *FileServer) OnPeer(p p2p.Peer) error {
@@ -168,24 +144,6 @@ func (s *FileServer) loop() {
 				return
 			}
 
-			// fmt.Printf("payload %+v\n", m.Payload)
-
-			// peer, ok := s.peers[rpc.From.String()]
-			// if !ok {
-			// 	panic("peer not found in the peer map")
-			// }
-			// b := make([]byte, 1000)
-			// if _, err := peer.Read(b); err != nil {
-			// 	panic(err)
-			// }
-
-			// fmt.Printf("%s\n", string(b))
-
-			// peer.(*p2p.TCPPeer).Wg.Done()
-
-			// if err := s.handleMessage(&m); err != nil {
-			// 	log.Println(err)
-			// }
 		case <-s.quitch:
 			return
 		}
@@ -242,10 +200,6 @@ func (s *FileServer) Start() error {
 
 	return nil
 }
-
-// func (s *FileServer) Store(key string, r io.Reader) (int64, error) {
-// 	return s.store.Write(key, r)
-// }
 
 func init() {
 	gob.Register(MessageStoreFile{})
