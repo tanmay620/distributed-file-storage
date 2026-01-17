@@ -17,15 +17,19 @@ type TCPPeer struct {
 	// if we accept and retrieve a conn => outbound = false
 	outbound bool
 
-	Wg *sync.WaitGroup
+	wg *sync.WaitGroup
 }
 
 func NewTCPPeer(conn net.Conn, outbound bool) *TCPPeer {
 	return &TCPPeer{
 		Conn:     conn,
 		outbound: outbound,
-		Wg:       &sync.WaitGroup{},
+		wg:       &sync.WaitGroup{},
 	}
+}
+
+func (p *TCPPeer) ClosedStream() {
+	p.wg.Done()
 }
 
 func (p *TCPPeer) Send(b []byte) error {
@@ -49,8 +53,14 @@ type TCPTransport struct {
 func NewTCPTransport(opts TCPTransportOps) *TCPTransport {
 	return &TCPTransport{
 		TCPTransportOps: opts,
-		rpcc:            make(chan RPC),
+		rpcc:            make(chan RPC, 1024),
 	}
+}
+
+// Addr implements the Transport interface return the address
+// the transport is accepting connections.
+func (t *TCPTransport) Addr() string {
+	return t.ListenAddr
 }
 
 // Consumes implements the Transport interface, which will return read-only channel
@@ -126,8 +136,8 @@ func (t *TCPTransport) handleConn(conn net.Conn, outbound bool) {
 	}
 
 	//Read Loop
-	rpc := RPC{}
 	for {
+		rpc := RPC{}
 		if err := t.Decoder.Decode(conn, &rpc); err != nil {
 
 			fmt.Printf("TCP error: %s\n", err)
@@ -135,11 +145,17 @@ func (t *TCPTransport) handleConn(conn net.Conn, outbound bool) {
 		}
 
 		rpc.From = conn.RemoteAddr()
-		peer.Wg.Add(1)
-		fmt.Println("waiting till stream is done")
+
+		if rpc.Stream {
+			peer.wg.Add(1)
+			fmt.Printf("[%s] incoming stream,waiting till stream is done\n", rpc.From)
+			peer.wg.Wait()
+			fmt.Printf("[%s] stream closed,resuming read loop\n", rpc.From)
+			continue
+		}
+
 		t.rpcc <- rpc
-		peer.Wg.Wait()
-		fmt.Println("stream done continuing normal read loop")
+
 	}
 
 }
