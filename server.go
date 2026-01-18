@@ -13,6 +13,7 @@ import (
 )
 
 type FileSeverOpts struct {
+	EncKey            []byte
 	ListenAddr        string
 	StorageRoot       string
 	PathTransformFunc PathTransformFunc
@@ -146,7 +147,7 @@ func (s *FileServer) StoreData(key string, r io.Reader) error {
 	msg := &Message{
 		Payload: MessageStoreFile{
 			Key:  key,
-			Size: size,
+			Size: size + 16,
 		},
 	}
 
@@ -159,11 +160,12 @@ func (s *FileServer) StoreData(key string, r io.Reader) error {
 	// TODO: use a multiwriter here
 	for _, peer := range s.peers {
 		peer.Send([]byte{p2p.IncomingStream})
-		n, err := io.Copy(peer, filebuffer)
+		n, err := copyEncrypt(s.EncKey, filebuffer, peer)
+		// n, err := io.Copy(peer, filebuffer)
 		if err != nil {
 			return err
 		}
-		fmt.Println("received and written bytes to disk:", n)
+		fmt.Printf("[%s]received and written (%d) bytes to disk:", s.Transport.Addr(), n)
 	}
 
 	return nil

@@ -1,10 +1,11 @@
 package main
 
 import (
-	//"bytes"
+	"bytes"
 	"distributed-file-storage/p2p"
-	"fmt"
-	"io"
+
+	// "fmt"
+	// "io"
 	"log"
 	"time"
 )
@@ -19,6 +20,7 @@ func makeServer(listenAddr string, nodes ...string) *FileServer {
 	tcpTransport := p2p.NewTCPTransport(tcpTransportOps)
 
 	fileServerOpts := FileSeverOpts{
+		EncKey:            newEncryptionKey(),
 		StorageRoot:       listenAddr + "_network",
 		PathTransformFunc: CASPathTransformFunc,
 		Transport:         tcpTransport,
@@ -37,22 +39,22 @@ func main() {
 		log.Fatal(s1.Start())
 	}()
 
-	time.Sleep(time.Second * 4)
+	time.Sleep(time.Second * 2)
 
 	go s2.Start()
-	time.Sleep(time.Second * 4)
+	time.Sleep(time.Second * 2)
 
-	// data := bytes.NewReader([]byte("my big data file here"))
-	// s2.StoreData("coolpicture.jpg", data)
-	// time.Sleep(time.Millisecond * 5)
-	r, err := s2.Get("coolpicture.jpg")
-	if err != nil {
-		log.Fatal(err)
-	}
-	b, err := io.ReadAll(r)
-	if err != nil {
-		log.Fatal(err)
-	}
-	fmt.Println(string(b))
-
+	data := bytes.NewReader([]byte("my big data file here"))
+	s2.StoreData("coolpicture.jpg", data)
+	//time.Sleep(time.Millisecond * 50)
+	// r, err := s2.Get("coolpicture.jpg")
+	// if err != nil {
+	// 	log.Fatal(err)
+	// }
+	// b, err := io.ReadAll(r)
+	// if err != nil {
+	// 	log.Fatal(err)
+	// }
+	// fmt.Println(string(b))
+	select {}
 }
