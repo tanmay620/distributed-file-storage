@@ -137,19 +137,23 @@ func (s *Store) readStream(key string) (int64, io.ReadCloser, error) {
 	return fi.Size(), file, nil
 }
 
-func (s *Store) WriteDecrypt(encKey []byte, key string, r io.Reader) (int64, error) {
+func (s *Store) openFileForWriting(key string) (*os.File, error) {
 	pathKey := s.PathTransformFunc(key)
 	pathKeyWithRoot := fmt.Sprintf("%s/%s", s.Root, pathKey.PathName)
 	if err := os.MkdirAll(pathKeyWithRoot, os.ModePerm); err != nil {
-		return 0, err
+		return nil, err
 	}
 	fullPathWithRoot := fmt.Sprintf("%s/%s", s.Root, pathKey.FullPath())
 
-	f, err := os.Create(fullPathWithRoot)
+	return os.Create(fullPathWithRoot)
+}
+
+func (s *Store) WriteDecrypt(encKey []byte, key string, r io.Reader) (int64, error) {
+	f, err := s.openFileForWriting(key)
 	if err != nil {
 		return 0, err
 	}
-	n, err := copyDecrypt(encKey,r, f)
+	n, err := copyDecrypt(encKey, r, f)
 	if err != nil {
 		return 0, err
 	}
@@ -157,20 +161,7 @@ func (s *Store) WriteDecrypt(encKey []byte, key string, r io.Reader) (int64, err
 }
 
 func (s *Store) writeStream(key string, r io.Reader) (int64, error) {
-	pathKey := s.PathTransformFunc(key)
-	pathKeyWithRoot := fmt.Sprintf("%s/%s", s.Root, pathKey.PathName)
-	if err := os.MkdirAll(pathKeyWithRoot, os.ModePerm); err != nil {
-		return 0, err
-	}
-	// buf := new(bytes.Buffer)
-	// io.Copy(buf, r)
-	// filenameBytes := md5.Sum(buf.Bytes())
-	// filename := hex.EncodeToString(filenameBytes[:])
-	// fullPath := pathKey.PathName + "/" + filename
-
-	fullPathWithRoot := fmt.Sprintf("%s/%s", s.Root, pathKey.FullPath())
-
-	f, err := os.Create(fullPathWithRoot)
+	f, err := s.openFileForWriting(key)
 	if err != nil {
 		return 0, err
 	}
@@ -178,6 +169,6 @@ func (s *Store) writeStream(key string, r io.Reader) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	// log.Printf("written (%d) bytes to disk to %s\n", n, fullPathWithRoot)
+
 	return n, nil
 }
