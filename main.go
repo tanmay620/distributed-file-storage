@@ -3,9 +3,8 @@ package main
 import (
 	"bytes"
 	"distributed-file-storage/p2p"
-
-	// "fmt"
-	// "io"
+	"fmt"
+	"io"
 	"log"
 	"time"
 )
@@ -44,17 +43,21 @@ func main() {
 	go s2.Start()
 	time.Sleep(time.Second * 2)
 
+	key := "coolpicture.jpg"
 	data := bytes.NewReader([]byte("my big data file here"))
-	s2.StoreData("coolpicture.jpg", data)
-	//time.Sleep(time.Millisecond * 50)
-	// r, err := s2.Get("coolpicture.jpg")
-	// if err != nil {
-	// 	log.Fatal(err)
-	// }
-	// b, err := io.ReadAll(r)
-	// if err != nil {
-	// 	log.Fatal(err)
-	// }
-	// fmt.Println(string(b))
+	s2.StoreData(key, data)
+	time.Sleep(time.Millisecond * 50)
+	if err := s2.store.Delete(key); err != nil {
+		log.Fatal(err)
+	}
+	r, err := s2.Get(key)
+	if err != nil {
+		log.Fatal(err)
+	}
+	b, err := io.ReadAll(r)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(string(b))
 	select {}
 }
