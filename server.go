@@ -120,7 +120,7 @@ func (s *FileServer) Get(key string) (io.Reader, error) {
 		var fileSize int64
 		binary.Read(peer, binary.LittleEndian, &fileSize)
 
-		n, err :=s.store.WriteDecrypt(s.EncKey,key,io.LimitReader(peer,fileSize))
+		n, err := s.store.WriteDecrypt(s.EncKey, key, io.LimitReader(peer, fileSize))
 
 		//n, err := s.store.Write(key, io.LimitReader(peer, fileSize))
 		if err != nil {
@@ -161,15 +161,19 @@ func (s *FileServer) StoreData(key string, r io.Reader) error {
 	time.Sleep(time.Millisecond * 5)
 
 	// TODO: use a multiwriter here
+	peers := []io.Writer{}
+
 	for _, peer := range s.peers {
-		peer.Send([]byte{p2p.IncomingStream})
-		n, err := copyEncrypt(s.EncKey, filebuffer, peer)
-		// n, err := io.Copy(peer, filebuffer)
-		if err != nil {
-			return err
-		}
-		fmt.Printf("[%s]received and written (%d) bytes to disk:", s.Transport.Addr(), n)
+		peers = append(peers, peer)
 	}
+	mw := io.MultiWriter(peers...)
+	mw.Write([]byte{p2p.IncomingStream})
+
+	n, err := copyEncrypt(s.EncKey, filebuffer, mw)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("[%s]received and written (%d) bytes to disk:\n", s.Transport.Addr(), n)
 
 	return nil
 }
