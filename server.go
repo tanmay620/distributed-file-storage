@@ -88,7 +88,7 @@ func (s *FileServer) Get(key string) (io.Reader, error) {
 
 	msg := Message{
 		Payload: MessageGetFile{
-			Key: key,
+			Key: hashKey(key),
 		},
 	}
 
@@ -133,7 +133,7 @@ func (s *FileServer) StoreData(key string, r io.Reader) error {
 
 	msg := &Message{
 		Payload: MessageStoreFile{
-			Key:  key,
+			Key:  hashKey(key),
 			Size: size + 16,
 		},
 	}
@@ -260,7 +260,7 @@ func (s *FileServer) bootStrapNetworks() error {
 			continue
 		}
 		go func(addr string) {
-			fmt.Printf("[%s] attempting to connect with remote %s\n",s.Transport.Addr(),addr)
+			fmt.Printf("[%s] attempting to connect with remote %s\n", s.Transport.Addr(), addr)
 			if err := s.Transport.Dial(addr); err != nil {
 				log.Println("dial error:", err)
 			}
