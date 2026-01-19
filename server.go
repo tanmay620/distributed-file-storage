@@ -58,22 +58,6 @@ type MessageStoreFile struct {
 	Size int64
 }
 
-func (s *FileServer) stream(msg *Message) error {
-	peers := []io.Writer{}
-	for _, peer := range s.peers {
-		peers = append(peers, peer)
-	}
-	mw := io.MultiWriter(peers...)
-	return gob.NewEncoder(mw).Encode(msg)
-	// does the same task as the above code
-	// for _, peer := range s.peers {
-	// 	if err := gob.NewEncoder(peer).Encode(p); err != nil {
-	// 		return err
-	// 	}
-	// }
-	// return nil
-}
-
 func (s *FileServer) broadcast(msg *Message) error {
 	buf := new(bytes.Buffer)
 	if err := gob.NewEncoder(buf).Encode(msg); err != nil {
@@ -276,6 +260,7 @@ func (s *FileServer) bootStrapNetworks() error {
 			continue
 		}
 		go func(addr string) {
+			fmt.Printf("[%s] attempting to connect with remote %s\n",s.Transport.Addr(),addr)
 			if err := s.Transport.Dial(addr); err != nil {
 				log.Println("dial error:", err)
 			}
